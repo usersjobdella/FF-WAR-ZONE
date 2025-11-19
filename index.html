@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%3E%3Cpath%20fill=%22%23ff8c00%22%20d=%22M12%202C6.48%202%202%206.48%202%2012s4.48%2010%2010%2010%2010-4.48%2010-10S17.52%202%2012%202zm0%2018c-4.41%200-8-3.59-8-8s3.59-8%208-8%208%203.59%208%208-3.59%208-8%208z%22/%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Freefire Tournament Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body {
+        -webkit-tap-highlight-color: transparent;
+      }
+      /* Custom scrollbar for a better dark mode experience */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #1a1a2e;
+      }
+      ::-webkit-scrollbar-thumb {
+        background-color: #ff8c00;
+        border-radius: 10px;
+        border: 2px solid #1a1a2e;
+      }
+      
+      .prose-invert p { margin-bottom: 1em; }
+      .prose-invert h1, .prose-invert h2, .prose-invert h3 { margin-bottom: 0.5em; }
+      
+      /* For credential reveal animation */
+      @keyframes pulse-slow {
+        50% { opacity: .75; }
+      }
+      .animate-pulse-slow {
+        animation: pulse-slow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+      }
+
+      /* Modal Animations */
+      @keyframes fade-in-up {
+        from { opacity: 0; transform: translate(0, 20px) scale(0.95); }
+        to { opacity: 1; transform: translate(0, 0) scale(1); }
+      }
+      .animate-fade-in-up {
+        animation: fade-in-up 0.3s ease-out forwards;
+      }
+       @keyframes fade-in-down {
+        from { opacity: 0; transform: translate(0, -20px); }
+        to { opacity: 1; transform: translate(0, 0); }
+      }
+      .animate-fade-in-down {
+        animation: fade-in-down 0.3s ease-out forwards;
+      }
+
+      /* Loader */
+      .loader {
+        border-top-color: #ff8c00;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+    </style>
+  </head>
+  <body class="bg-[#1a1a2e] text-[#e0e0e0] antialiased">
+    <div id="root"></div>
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+    <script type="text/javascript">
+      (function() {
+        "use strict";
+
+        const { useState, useEffect, useMemo, FC, ReactNode } = React;
+        const e = React.createElement;
+
+        // --- Firebase Initialization ---
+        const firebaseConfig = {
+          apiKey: "AIzaSyBx3ACEBRPJIs3uqvQalVEYpDlak42l1N4",
+          authDomain: "ff-war-zone-5dbd7.firebaseapp.com",
+          databaseURL: "https://ff-war-zone-5dbd7-default-rtdb.firebaseio.com",
+          projectId: "ff-war-zone-5dbd7",
+          storageBucket: "ff-war-zone-5dbd7.firebasestorage.app",
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // --- Icon Components ---
+        const HomeIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" }));
+        const SwordsIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor", strokeWidth: 2 }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", d: "M12 4v1m6 11h2m-6.5-13.5l-1.5 1.5M4 12H2m13.5-6.5l-1.5 1.5M6 18l.5-3.5-3-3 3.5-.5 1.5-3 1.5 3 3.5.5-3 3 .5 3.5-3-1.5-3 1.5z", transform: "rotate(45 12 12)" }), e('path', { strokeLinecap: "round", strokeLinejoin: "round", d: "M12 4v1m6 11h2m-6.5-13.5l-1.5 1.5M4 12H2m13.5-6.5l-1.5 1.5M6 18l.5-3.5-3-3 3.5-.5 1.5-3 1.5 3 3.5.5-3 3 .5 3.5-3-1.5-3 1.5z", transform: "rotate(-45 12 12) translate(-2 -2) scale(0.8)" }));
+        const WalletIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" }));
+        const UserIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" }));
+        const XIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M6 18L18 6M6 6l12 12" }));
+        const GiftIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M20 12V7a2 2 0 00-2-2H6a2 2 0 00-2 2v5m16 0h-2.586a1 1 0 01-.707-.293l-1.414-1.414a1 1 0 00-.707-.293h-2.172a1 1 0 00-.707.293l-1.414 1.414A1 1 0 018.586 12H4m16 0v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6m16 0l-4-4m-4 4l-4-4" }));
+        const MailIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor", strokeWidth: 2 }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", d: "M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" }));
+        const LockIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor", strokeWidth: 2 }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", d: "M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" }));
+        const BellIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" }));
+        const DocumentTextIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor", strokeWidth: 2 }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", d: "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" }));
+        const GavelIcon = ({ className = "w-6 h-6" }) => e('svg', { xmlns: "http://www.w3.org/2000/svg", className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor", strokeWidth: 2 }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", d: "M14.121 7.629l5.657-5.657a1 1 0 011.414 0l.707.707a1 1 0 010 1.414l-5.657 5.657M12 10.414l-2.828-2.829a1 1 0 00-1.414 0l-.707.707a1 1 0 000 1.414L10.414 12M4 14.586l7.293-7.293a1 1 0 011.414 0l2.828 2.828a1 1 0 010 1.414L8.414 18.828a1 1 0 01-1.414 0L4.172 15.1a1 1 0 01-.172-1.214L4 14.586zM3 21h18" }));
+
+        // --- UI Components ---
+        const Modal = ({ isOpen, onClose, title, children }) => {
+          if (!isOpen) return null;
+          return e('div', { className: "fixed inset-0 bg-black bg-opacity-70 z-50 flex justify-center items-center p-4", onClick: onClose },
+            e('div', { className: "bg-[#1f294a] rounded-lg shadow-xl w-full max-w-md mx-auto relative border border-gray-700 animate-fade-in-up", onClick: (evt) => evt.stopPropagation() },
+              e('div', { className: "flex justify-between items-center p-4 border-b border-gray-700" },
+                e('h3', { className: "text-xl font-bold text-white" }, title),
+                e('button', { onClick: onClose, className: "text-gray-400 hover:text-white transition-colors" }, e(XIcon, { className: "w-6 h-6" }))
+              ),
+              e('div', { className: "p-6" }, children)
+            )
+          );
+        };
+        
+        const CountdownTimer = ({ targetDate }) => {
+          const calculateTimeLeft = () => {
+            const difference = +targetDate - +new Date();
+            let timeLeft = {};
+            if (difference > 0) {
+              timeLeft = {
+                days: Math.floor(difference / (1000 * 60 * 60 * 24)),
+                hours: Math.floor((difference / (1000 * 60 * 60)) % 24),
+                minutes: Math.floor((difference / 1000 / 60) % 60),
+                seconds: Math.floor((difference / 1000) % 60),
+              };
+            }
+            return timeLeft;
+          };
+          const [timeLeft, setTimeLeft] = useState(calculateTimeLeft());
+          useEffect(() => {
+            const timer = setTimeout(() => {
+              setTimeLeft(calculateTimeLeft());
+            }, 1000);
+            return () => clearTimeout(timer);
+          });
+          const timerComponents = [];
+          Object.keys(timeLeft).forEach((interval) => {
+            if (!timeLeft[interval]) return;
+            timerComponents.push(
+              e('div', { key: interval, className: "flex flex-col items-center" },
+                e('span', { className: "text-lg font-bold text-[#ff8c00]" }, String(timeLeft[interval]).padStart(2, '0')),
+                e('span', { className: "text-xs text-gray-400 uppercase" }, interval)
+              )
+            );
+          });
+          return e('div', { className: "flex justify-center space-x-4" },
+            timerComponents.length ? timerComponents : e('span', { className: "text-lg font-bold text-green-500" }, "Match Started!")
+          );
+        };
+
+        const ProgressBar = ({ value, max }) => {
+          const percentage = max > 0 ? (value / max) * 100 : 0;
+          return e('div', { className: "w-full bg-gray-700 rounded-full h-2.5" },
+            e('div', { className: "bg-[#ff8c00] h-2.5 rounded-full transition-all duration-500", style: { width: `${percentage}%` } })
+          );
+        };
+        
+        const TournamentCard = ({ tournament, user, onJoin, isJoined }) => {
+            const [isJoinModalOpen, setJoinModalOpen] = useState(false);
+            const [isParticipantsModalOpen, setParticipantsModalOpen] = useState(false);
+            const [username, setUsername] = useState(user.username || '');
+            const [error, setError] = useState('');
+
+            const handleJoinClick = () => {
+                if (isJoined) { alert("You've already joined this tournament."); return; }
+                if (tournament.participants.length >= tournament.slots) { alert("Sorry, this tournament is full."); return; }
+                setJoinModalOpen(true);
+            };
+
+            const confirmJoin = () => {
+                if (!username.trim()) { setError('Please enter your in-game username.'); return; }
+                if (user.balance < tournament.entryFee) { setError('Insufficient balance to join.'); return; }
+                onJoin(tournament.id, username);
+                setError('');
+                setJoinModalOpen(false);
+            };
+
+            return e(React.Fragment, null,
+                e('div', { className: "bg-[#1f294a] rounded-lg shadow-lg overflow-hidden border border-gray-700 transform hover:-translate-y-1 transition-transform duration-300" },
+                    e('div', { className: "p-5" },
+                        e('div', { className: "flex justify-between items-start" },
+                            e('div', null,
+                                e('h3', { className: "text-xl font-bold text-white" }, tournament.title),
+                                e('p', { className: "text-sm text-gray-400" }, `${tournament.mode} - ${tournament.map}`)
+                            ),
+                            e('div', { className: "text-right" },
+                                typeof tournament.perKillPrize === 'number' && tournament.perKillPrize > 0 ?
+                                e(React.Fragment, null,
+                                    e('p', { className: "text-lg font-bold text-green-400" }, `৳${tournament.perKillPrize}`, e('span', { className: "text-sm font-normal text-gray-400" }, " / kill")),
+                                    e('p', { className: "text-xs text-gray-400" }, "Win Prize: ", e('span', { className: "font-bold text-[#ff8c00]" }, `৳${tournament.prizePool}`))
+                                ) :
+                                e(React.Fragment, null,
+                                    e('p', { className: "text-lg font-bold text-[#ff8c00]" }, `৳${tournament.prizePool}`),
+                                    e('p', { className: "text-xs text-gray-400" }, "Prize Pool")
+                                )
+                            )
+                        ),
+                        e('div', { className: "my-4" }, e(CountdownTimer, { targetDate: tournament.startTime })),
+                        e('div', { className: "space-y-2" },
+                            e('div', { className: "flex justify-between items-center text-sm" },
+                                e('span', { className: "text-gray-300" }, "Slots Filled"),
+                                e('span', { className: "font-semibold text-white" }, `${tournament.participants.length} / ${tournament.slots}`)
+                            ),
+                            e(ProgressBar, { value: tournament.participants.length, max: tournament.slots })
+                        )
+                    ),
+                    e('div', { className: "bg-gray-800/50 px-5 py-3 flex justify-between items-center" },
+                        e('p', { className: "text-md font-bold text-white" }, "Entry: ", e('span', { className: "text-[#ff8c00]" }, `৳${tournament.entryFee}`)),
+                        e('div', { className: "flex space-x-2" },
+                             e('button', { onClick: () => setParticipantsModalOpen(true), className: "px-3 py-1.5 text-sm font-semibold text-white bg-blue-600 rounded-md hover:bg-blue-700 transition-colors" }, "Participants"),
+                            e('button', { onClick: handleJoinClick, disabled: isJoined || tournament.participants.length >= tournament.slots, className: `px-4 py-1.5 text-sm font-semibold text-white rounded-md transition-colors ${ isJoined ? 'bg-green-600 cursor-not-allowed' : tournament.participants.length >= tournament.slots ? 'bg-gray-500 cursor-not-allowed' : 'bg-[#ff8c00] hover:bg-orange-600'}` }, isJoined ? 'Joined' : 'Join')
+                        )
+                    )
+                ),
+                e(Modal, { isOpen: isJoinModalOpen, onClose: () => setJoinModalOpen(false), title: "Join Tournament" },
+                    e('div', { className: "space-y-4" },
+                        e('p', { className: "text-gray-300" }, "Confirm your entry for ", e('span', { className: "font-bold text-white" }, tournament.title), "."),
+                        e('div', { className: "p-4 bg-[#1a1a2e] rounded-md" },
+                            e('div', { className: "flex justify-between" }, e('span', { className: "text-gray-400" }, "Your Balance:"), e('span', { className: "text-white" }, `৳${user.balance.toFixed(2)}`)),
+                            e('div', { className: "flex justify-between" }, e('span', { className: "text-gray-400" }, "Entry Fee:"), e('span', { className: "text-red-500" }, `-৳${tournament.entryFee.toFixed(2)}`)),
+                            e('hr', { className: "my-2 border-gray-600" }),
+                            e('div', { className: "flex justify-between font-bold" }, e('span', { className: "text-gray-400" }, "Remaining:"), e('span', { className: "text-green-500" }, `৳${(user.balance - tournament.entryFee).toFixed(2)}`))
+                        ),
+                        e('div', null,
+                            e('label', { htmlFor: "username", className: "block text-sm font-medium text-gray-300 mb-1" }, "In-Game Username"),
+                            e('input', { type: "text", id: "username", value: username, onChange: (evt) => setUsername(evt.target.value), className: "w-full bg-[#1a1a2e] border border-gray-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-[#ff8c00] focus:outline-none" })
+                        ),
+                        error && e('p', { className: "text-red-500 text-sm text-center" }, error),
+                        e('button', { onClick: confirmJoin, className: "w-full bg-[#ff8c00] hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-md transition-colors" }, `Confirm & Pay ৳${tournament.entryFee}`)
+                    )
+                ),
+                e(Modal, { isOpen: isParticipantsModalOpen, onClose: () => setParticipantsModalOpen(false), title: `Participants (${tournament.participants.length})` },
+                    tournament.participants.length > 0 ?
+                    e('ul', { className: "space-y-2 max-h-60 overflow-y-auto" },
+                        tournament.participants.map((p, index) =>
+                            e('li', { key: index, className: "flex items-center bg-[#1a1a2e] p-2 rounded-md" },
+                                e('span', { className: "text-gray-400 mr-3" }, `${index + 1}.`),
+                                e('span', { className: "text-white font-medium" }, p.username)
+                            )
+                        )
+                    ) : e('p', { className: "text-gray-400 text-center py-4" }, "No one has joined yet. Be the first!")
+                )
+            );
+        };
+
+        const BottomNav = ({ activeView, setActiveView }) => {
+            const navItems = [
+                { view: 'tournaments', icon: HomeIcon, label: 'Tournaments' },
+                { view: 'my-matches', icon: SwordsIcon, label: 'My Matches' },
+                { view: 'wallet', icon: WalletIcon, label: 'Wallet' },
+                { view: 'profile', icon: UserIcon, label: 'Profile' },
+            ];
+            return e('div', { className: "fixed bottom-0 left-0 right-0 h-16 bg-[#1f294a] shadow-lg z-50" },
+                e('div', { className: "flex justify-around items-center h-full max-w-lg mx-auto" },
+                    navItems.map(item => {
+                        const isActive = activeView === item.view;
+                        return e('button', { key: item.view, onClick: () => setActiveView(item.view), className: `flex flex-col items-center justify-center w-full transition-colors duration-300 ${isActive ? 'text-[#ff8c00]' : 'text-gray-400 hover:text-white'}` },
+                            e(item.icon, { className: "w-6 h-6 mb-1" }),
+                            e('span', { className: "text-xs font-medium" }, item.label)
+                        );
+                    })
+                )
+            );
+        };
+        
+        const NotificationPanel = ({ isOpen, onClose, notifications }) => {
+            if (!isOpen) return null;
+            const getIcon = (type) => {
+                switch (type) {
+                    case 'match': return e(SwordsIcon, { className: "w-6 h-6 text-blue-400" });
+                    case 'wallet': return e(WalletIcon, { className: "w-6 h-6 text-green-400" });
+                    case 'referral': return e(GiftIcon, { className: "w-6 h-6 text-teal-400" });
+                    case 'auction': return e(GavelIcon, { className: "w-6 h-6 text-purple-400" });
+                    default: return null;
+                }
+            };
+            const timeSince = (date) => {
+                const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
+                let interval = seconds / 31536000;
+                if (interval > 1) return Math.floor(interval) + "y ago";
+                interval = seconds / 2592000;
+                if (interval > 1) return Math.floor(interval) + "mo ago";
+                interval = seconds / 86400;
+                if (interval > 1) return Math.floor(interval) + "d ago";
+                interval = seconds / 3600;
+                if (interval > 1) return Math.floor(interval) + "h ago";
+                interval = seconds / 60;
+                if (interval > 1) return Math.floor(interval) + "m ago";
+                return Math.floor(seconds) + "s ago";
+            }
+            return e('div', { className: "fixed inset-0 bg-black bg-opacity-50 z-[60]", onClick: onClose },
+                e('div', { className: "bg-[#1f294a] rounded-lg shadow-xl w-full max-w-md mx-auto relative border border-gray-700 mt-16 animate-fade-in-down", onClick: (evt) => evt.stopPropagation() },
+                    e('div', { className: "flex justify-between items-center p-4 border-b border-gray-700" },
+                        e('h3', { className: "text-xl font-bold text-white" }, "Notifications"),
+                        e('button', { onClick: onClose, className: "text-gray-400 hover:text-white transition-colors" }, e(XIcon, { className: "w-6 h-6" }))
+                    ),
+                    e('div', { className: "p-2 max-h-96 overflow-y-auto" },
+                        notifications.length > 0 ?
+                        notifications.map(n =>
+                            e('div', { key: n.id, className: `flex items-start space-x-4 p-3 rounded-md mb-2 ${n.read ? 'bg-[#1a1a2e]/50' : 'bg-blue-900/40'}` },
+                                e('div', { className: "flex-shrink-0" }, getIcon(n.type)),
+                                e('div', null,
+                                    e('p', { className: "text-sm text-white" }, n.message),
+                                    e('p', { className: "text-xs text-gray-400" }, timeSince(n.timestamp))
+                                )
+                            )
+                        ) :
+                        e('p', { className: "text-gray-400 text-center py-8" }, "You have no new notifications.")
+                    )
+                )
+            );
+        };
+        
+        // --- View Components ---
+        const AuthView = () => {
+          const [mode, setMode] = useState('login');
+          const [email, setEmail] = useState('');
+          const [password, setPassword] = useState('');
+          const [confirmPassword, setConfirmPassword] = useState('');
+          const [username, setUsername] = useState('');
+          const [referralCode, setReferralCode] = useState('');
+          const [error, setError] = useState('');
+          const [loading, setLoading] = useState(false);
+          const [message, setMessage] = useState('');
+
+          const handleLogin = async (evt) => {
+              evt.preventDefault();
+              setLoading(true);
+              setError('');
+              try {
+                  await auth.signInWithEmailAndPassword(email, password);
+              } catch (err) {
+                  setError(err.message);
+              } finally {
+                  setLoading(false);
+              }
+          };
+
+          const handleRegister = async (evt) => {
+              evt.preventDefault();
+              if (password !== confirmPassword) { setError("Passwords do not match."); return; }
+              setLoading(true);
+              setError('');
+              try {
+                  let referrerId = null;
+                  if (referralCode.trim()) {
+                      const q = db.collection('users').where("referralCode", "==", referralCode.trim().toUpperCase()).limit(1);
+                      const querySnapshot = await q.get();
+                      if (!querySnapshot.empty) {
+                          referrerId = querySnapshot.docs[0].id;
+                      } else {
+                          setError("Invalid referral code.");
+                          setLoading(false);
+                          return;
+                      }
+                  }
+                  const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                  const user = userCredential.user;
+                  await user.updateProfile({ displayName: username });
+                  
+                  await db.collection('users').doc(user.uid).set({
+                      username: username, email: user.email, balance: 0, isSuspended: false,
+                      referralCode: `REF-${user.uid.substring(0, 6).toUpperCase()}`, referrals: 0,
+                      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                      referredBy: referrerId,
+                  });
+
+                  if (referrerId) {
+                      const referrerDocRef = db.collection('users').doc(referrerId);
+                      await referrerDocRef.update({ referrals: firebase.firestore.FieldValue.increment(1) });
+                      await db.collection('users').doc(referrerId).collection('notifications').add({
+                          message: `Success! "${username}" has signed up using your referral code.`, type: 'referral',
+                          timestamp: firebase.firestore.FieldValue.serverTimestamp(), read: false,
+                      });
+                  }
+              } catch (err) {
+                  setError(err.message);
+              } finally {
+                  setLoading(false);
+              }
+          };
+
+          const handlePasswordReset = async (evt) => {
+              evt.preventDefault();
+              setLoading(true);
+              setError('');
+              setMessage('');
+              try {
+                  await auth.sendPasswordResetEmail(email);
+                  setMessage('Password reset email sent! Check your inbox.');
+              } catch (err) {
+                  setError(err.message);
+              } finally {
+                  setLoading(false);
+              }
+          };
+          
+          const renderForm = () => {
+            const inputGroup = (icon, type, id, value, onChange, placeholder, required = true) => 
+                e('div', null,
+                    e('label', { htmlFor: id, className: "sr-only" }, placeholder),
+                    e('div', { className: "relative" },
+                        e('div', { className: "pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3" }, e(icon, { className: "h-5 w-5 text-gray-400" })),
+                        e('input', { type, id, value, onChange: (evt) => onChange(evt.target.value), placeholder, required, className: "w-full bg-[#1a1a2e] border border-gray-600 rounded-md py-3 pl-10 pr-3 text-white focus:ring-2 focus:ring-[#ff8c00] focus:outline-none" })
+                    )
+                );
+            
+            const submitButton = (text, loadingText) => 
+                e('button', { type: "submit", disabled: loading, className: "w-full bg-[#ff8c00] hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-md transition-colors disabled:bg-gray-500" }, loading ? loadingText : text);
+
+            if (mode === 'forgot') {
+                 return e('form', { onSubmit: handlePasswordReset, className: "space-y-6" },
+                    e('h2', { className: "text-3xl font-bold text-center text-white" }, "Reset Password"),
+                    e('p', { className: "text-center text-gray-400" }, "Enter your email to receive a password reset link."),
+                    inputGroup(MailIcon, "email", "email", email, setEmail, "Email address"),
+                    submitButton("Send Reset Link", "Sending...")
+                );
+            }
+
+            if (mode === 'register') {
+                return e('form', { onSubmit: handleRegister, className: "space-y-6" },
+                    e('h2', { className: "text-3xl font-bold text-center text-white" }, "Create Account"),
+                    e('div', { className: "space-y-4" },
+                        inputGroup(UserIcon, "text", "username-reg", username, setUsername, "Username"),
+                        inputGroup(MailIcon, "email", "email-reg", email, setEmail, "Email address"),
+                        inputGroup(LockIcon, "password", "password-reg", password, setPassword, "Password"),
+                        inputGroup(LockIcon, "password", "confirm-password-reg", confirmPassword, setConfirmPassword, "Confirm Password"),
+                        inputGroup(GiftIcon, "text", "referral-code-reg", referralCode, setReferralCode, "Referral Code (Optional)", false)
+                    ),
+                    submitButton("Register", "Registering...")
+                );
+            }
+
+            return e('form', { onSubmit: handleLogin, className: "space-y-6" },
+                e('h2', { className: "text-3xl font-bold text-center text-white" }, "Welcome Back!"),
+                e('div', { className: "space-y-4" },
+                    inputGroup(MailIcon, "email", "email-login", email, setEmail, "Email address"),
+                    e('div', null,
+                        inputGroup(LockIcon, "password", "password-login", password, setPassword, "Password"),
+                        e('div', { className: "text-right mt-2" },
+                            e('button', { type: "button", onClick: () => setMode('forgot'), className: "text-sm text-gray-400 hover:text-[#ff8c00] transition-colors" }, "Forgot Password?")
+                        )
+                    )
+                ),
+                submitButton("Login", "Logging In...")
+            );
+          }
+          
+          return e('div', { className: "min-h-screen flex items-center justify-center p-4" },
+              e('div', { className: "w-full max-w-md" },
+                  e('div', { className: "bg-[#1f294a] p-8 rounded-lg shadow-lg border border-gray-700" },
+                      renderForm(),
+                      error && e('p', { className: "mt-4 text-center text-red-500 bg-red-900/50 p-3 rounded-md" }, error),
+                      message && e('p', { className: "mt-4 text-center text-green-400 bg-green-900/50 p-3 rounded-md" }, message),
+                      e('div', { className: "mt-6 text-center text-gray-400" },
+                         mode === 'login' && e('p', null, "Don't have an account? ", e('button', { onClick: () => setMode('register'), className: "font-bold text-[#ff8c00] hover:underline" }, "Register")),
+                         mode === 'register' && e('p', null, "Already have an account? ", e('button', { onClick: () => setMode('login'), className: "font-bold text-[#ff8c00] hover:underline" }, "Login")),
+                         mode === 'forgot' && e('p', null, "Remember your password? ", e('button', { onClick: () => setMode('login'), className: "font-bold text-[#ff8c00] hover:underline" }, "Login"))
+                      )
+                  )
+              )
+          );
+        };
+        
+        const AuctionView = ({ auction, user, onPlaceBid }) => {
+          const [bidAmount, setBidAmount] = useState('');
+          const [freefireUid, setFreefireUid] = useState(user.freefireUid || '');
+          const [error, setError] = useState('');
+          const [isBidding, setIsBidding] = useState(false);
+          const [isEnded, setIsEnded] = useState(false);
+
+          useEffect(() => {
+              if (auction) {
+                  const now = new Date();
+                  setIsEnded(now > auction.endTime);
+                  const suggestedBid = auction.currentBid > 0 ? auction.currentBid + 1 : auction.minBid;
+                  setBidAmount(String(suggestedBid));
+              }
+          }, [auction]);
+
+          const handleBidSubmit = async () => {
+              if (!auction) return;
+              const amount = parseFloat(bidAmount);
+              if (isNaN(amount) || amount <= 0) { setError("Please enter a valid bid amount."); return; }
+              if (amount <= auction.currentBid) { setError("Your bid must be higher than the current bid."); return; }
+              if (amount < auction.minBid) { setError(`The minimum bid is ৳${auction.minBid}.`); return; }
+              if (user.balance < amount) { setError("Insufficient balance to place this bid."); return; }
+              if (!user.freefireUid && !freefireUid.trim()) { setError("Please enter your Freefire User ID (UID) to bid."); return; }
+              setError('');
+              setIsBidding(true);
+              await onPlaceBid(amount, !user.freefireUid ? freefireUid.trim() : null);
+              setIsBidding(false);
+          };
+
+          const renderContent = () => {
+              if (!auction) {
+                  return e('div', { className: "bg-[#1f294a] rounded-lg p-8 text-center text-gray-400" }, "There is no active auction at the moment. Check back later!");
+              }
+
+              if (isEnded || auction.status === 'ended') {
+                  return e('div', { className: "bg-[#1f294a] rounded-lg p-8 text-center space-y-4" },
+                      e('h2', { className: "text-2xl font-bold text-white" }, "Auction Ended!"),
+                      e('p', { className: "text-gray-300" }, "for ", e('span', { className: "font-bold text-[#ff8c00]" }, auction.itemName)),
+                      auction.winnerUsername ? e(React.Fragment, null,
+                          e('p', { className: "text-lg text-gray-400" }, "Winner:"),
+                          e('div', { className: "bg-[#1a1a2e] p-4 rounded-lg border border-yellow-500" },
+                              e('p', { className: "text-3xl font-bold text-yellow-400" }, auction.winnerUsername),
+                              e('p', { className: "text-md text-gray-300" }, "with a bid of ", e('span', { className: "font-bold text-green-400" }, `৳${auction.winningBid}`))
+                          )
+                      ) : e('p', { className: "text-gray-400" }, "The auction ended without a winner.")
+                  );
+              }
+
+              const isHighestBidder = user.id === auction.highestBidderId;
+
+              return e('div', { className: "space-y-6 bg-[#1f294a] p-6 rounded-lg shadow-lg border border-gray-700" },
+                  e('div', { className: "text-center" },
+                      e('h2', { className: "text-3xl font-bold text-[#ff8c00]" }, auction.itemName),
+                      e('p', { className: "text-gray-400" }, "Auction ends in:"),
+                      e('div', { className: "mt-2" }, e(CountdownTimer, { targetDate: auction.endTime }))
+                  ),
+                  e('div', { className: "bg-[#1a1a2e] p-4 rounded-lg grid grid-cols-2 gap-4 text-center" },
+                      e('div', null,
+                          e('p', { className: "text-sm text-gray-400" }, "Current Bid"),
+                          e('p', { className: "text-2xl font-bold text-green-400" }, `৳${auction.currentBid > 0 ? auction.currentBid : 'None'}`)
+                      ),
+                      e('div', null,
+                          e('p', { className: "text-sm text-gray-400" }, "Highest Bidder"),
+                          e('p', { className: `text-xl font-bold truncate ${isHighestBidder ? 'text-yellow-400' : 'text-white'}` }, auction.highestBidderUsername || 'N/A')
+                      )
+                  ),
+                  isHighestBidder && e('p', { className: "text-center text-sm font-semibold p-2 bg-green-900/50 text-green-300 rounded-md" }, "You are the current highest bidder!"),
+                  e('div', { className: "space-y-4" },
+                       !user.freefireUid && e('div', null,
+                          e('label', { htmlFor: "ff-uid", className: "block text-sm font-medium text-gray-300 mb-1" }, "Your Freefire UID"),
+                          e('input', { type: "text", id: "ff-uid", value: freefireUid, onChange: (evt) => setFreefireUid(evt.target.value), placeholder: "Enter your UID (first bid only)", className: "w-full bg-[#1a1a2e] border border-gray-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-[#ff8c00] focus:outline-none" })
+                      ),
+                      e('div', null,
+                          e('label', { htmlFor: "bid-amount", className: "block text-sm font-medium text-gray-300 mb-1" }, "Your Bid Amount (৳)"),
+                          e('input', { type: "number", id: "bid-amount", value: bidAmount, onChange: (evt) => setBidAmount(evt.target.value), className: "w-full bg-[#1a1a2e] border border-gray-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-[#ff8c00] focus:outline-none" })
+                      )
+                  ),
+                  error && e('p', { className: "text-red-500 text-sm text-center" }, error),
+                  e('button', { onClick: handleBidSubmit, disabled: isBidding || isHighestBidder, className: "w-full bg-[#ff8c00] hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-md transition-colors flex items-center justify-center space-x-2 disabled:bg-gray-500 disabled:cursor-not-allowed" },
+                      e(GavelIcon, { className: "w-5 h-5" }),
+                      e('span', null, isBidding ? 'Placing Bid...' : `Place Bid (৳${bidAmount || 0})`)
+                  ),
+                  e('div', { className: "text-xs text-gray-400 text-center" }, `Your available balance is ৳${user.balance.toFixed(2)}.`)
+              );
+          };
+          return e('div', { className: "space-y-6" }, renderContent());
+        };
+
+
+        // --- Main App Component ---
+        const App = () => {
+          const [user, setUser] = useState(null);
+          const [authLoading, setAuthLoading] = useState(true);
+          const [tournaments, setTournaments] = useState([]);
+          const [tournamentsLoading, setTournamentsLoading] = useState(true);
+          const [transactions, setTransactions] = useState([]);
+          const [myMatches, setMyMatches] = useState([]);
+          const [activeView, setActiveView] = useState('tournaments');
+          const [notifications, setNotifications] = useState([]);
+          const [isNotificationPanelOpen, setNotificationPanelOpen] = useState(false);
+          const [rules, setRules] = useState("Loading rules...");
+          const [bKashNumber, setBKashNumber] = useState("Loading...");
+          const [auction, setAuction] = useState(null);
+          
+          const createNotification = async (userId, message, type) => {
+              try {
+                  await db.collection('users').doc(userId).collection('notifications').add({
+                      message, type, timestamp: firebase.firestore.FieldValue.serverTimestamp(), read: false,
+                  });
+              } catch (error) {
+                  console.error("Error creating notification:", error);
+              }
+          };
+
+          // --- Helper Components ---
+          const Header = ({ title, onBellClick, unreadCount, showBackButton, onBackClick }) => e(
+              'header', { className: "bg-[#1f294a] p-4 shadow-md sticky top-0 z-40 flex justify-between items-center" },
+              e('div', { className: "w-10" },
+                  showBackButton && e('button', { onClick: onBackClick, className: "text-gray-300 hover:text-white transition-colors p-1 -ml-1" },
+                      e('svg', { xmlns: "http://www.w3.org/2000/svg", className: "h-6 w-6", fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" },
+                          e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M15 19l-7-7 7-7" })
+                      )
+                  )
+              ),
+              e('h1', { className: "text-2xl font-bold text-center text-white" }, title),
+              e('div', { className: "relative w-10" },
+                  e('button', { onClick: onBellClick, className: "text-gray-300 hover:text-white transition-colors" },
+                      e(BellIcon, { className: "w-6 h-6" }),
+                      unreadCount > 0 && e('span', { className: "absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white" }, unreadCount)
+                  )
+              )
+          );
+
+          const TournamentsView = ({ tournaments, user, onJoin, myMatches }) => {
+              if (tournaments.length === 0) {
+                  return e('div', { className: "text-center text-gray-400 mt-10" }, "No upcoming tournaments available right now. Check back later!");
+              }
+              return e('div', { className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" },
+                  tournaments.map(t => e(TournamentCard, { key: t.id, tournament: t, user: user, onJoin: onJoin, isJoined: myMatches.includes(t.id) }))
+              );
+          };
+
+          const LeaderboardRow = ({ participant, isCurrentUser }) => e(
+              'div', { className: `grid grid-cols-10 gap-2 p-2 rounded-md items-center text-sm ${isCurrentUser ? 'bg-blue-900/70' : 'bg-[#1a1a2e]'}` },
+              e('div', { className: "col-span-1 text-center font-bold" }, participant.rank || '-'),
+              e('div', { className: "col-span-5 truncate font-medium" }, participant.username),
+              e('div', { className: "col-span-2 text-center" }, participant.kills || 0),
+              e('div', { className: "col-span-2 text-center text-green-400 font-semibold" }, `৳${participant.winnings || 0}`)
+          );
+
+          const MyMatchesView = ({ tournaments, myMatches, user }) => {
+              const joinedTournaments = tournaments.filter(t => myMatches.includes(t.id));
+              const [now, setNow] = useState(new Date());
+              const [expandedLeaderboard, setExpandedLeaderboard] = useState(null);
+              useEffect(() => { const timer = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(timer); }, []);
+              if (joinedTournaments.length === 0) return e('div', { className: "text-center text-gray-400 mt-10" }, "You haven't joined any matches yet.");
+              joinedTournaments.sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
+              return e('div', { className: "space-y-6" }, joinedTournaments.map(t => {
+                  const nowTime = now.getTime(), startTime = t.startTime.getTime(), matchEndTime = startTime + (30 * 60 * 1000), fiveMinutesBefore = startTime - (5 * 60 * 1000);
+                  const showCredentials = nowTime >= fiveMinutesBefore && nowTime < startTime, isLive = nowTime >= startTime && nowTime < matchEndTime, isOver = nowTime >= matchEndTime;
+                  const currentUserParticipant = t.participants.find(p => p.userId === user.id), resultsAvailable = t.participants.some(p => typeof p.rank === 'number');
+                  let content;
+                  if (isOver) {
+                      if (resultsAvailable && currentUserParticipant) {
+                          const sortedParticipants = [...t.participants].sort((a, b) => (a.rank || 999) - (b.rank || 999));
+                          content = e('div', { className: "space-y-4" },
+                              e('div', { className: "bg-[#1a1a2e] p-4 rounded-lg flex justify-around text-center border border-gray-700" },
+                                  e('div', null, e('p', { className: "text-gray-400 text-sm font-semibold" }, "RANK"), e('p', { className: "text-3xl font-bold text-[#ff8c00]" }, currentUserParticipant?.rank ?? 'N/A')),
+                                  e('div', null, e('p', { className: "text-gray-400 text-sm font-semibold" }, "KILLS"), e('p', { className: "text-3xl font-bold text-white" }, currentUserParticipant?.kills ?? 0)),
+                                  e('div', null, e('p', { className: "text-gray-400 text-sm font-semibold" }, "WINNINGS"), e('p', { className: "text-3xl font-bold text-green-400" }, `৳${currentUserParticipant?.winnings || 0}`))
+                              ),
+                              e('div', null,
+                                  e('button', { onClick: () => setExpandedLeaderboard(expandedLeaderboard === t.id ? null : t.id), className: "w-full text-left p-3 bg-gray-800/50 hover:bg-gray-700/50 rounded-md flex justify-between items-center transition-colors" },
+                                      e('span', { className: "font-semibold" }, "Full Leaderboard"),
+                                      e('svg', { xmlns: "http://www.w3.org/2000/svg", className: `w-5 h-5 transition-transform ${expandedLeaderboard === t.id ? 'rotate-180' : ''}`, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M19 9l-7 7-7-7" }))
+                                  ),
+                                  expandedLeaderboard === t.id && e('div', { className: "mt-2 space-y-1 p-2 bg-black/20 rounded-b-md" },
+                                      e('div', { className: "grid grid-cols-10 gap-2 text-xs text-gray-400 font-bold px-2 py-1" },
+                                          e('div', { className: "col-span-1 text-center" }, "#"), e('div', { className: "col-span-5" }, "Player"), e('div', { className: "col-span-2 text-center" }, "Kills"), e('div', { className: "col-span-2 text-center" }, "Winnings")
+                                      ),
+                                      sortedParticipants.map(p => e(LeaderboardRow, { key: p.userId, participant: p, isCurrentUser: p.userId === user.id }))
+                                  )
+                              )
+                          );
+                      } else { content = e('div', { className: "bg-gray-800/50 p-4 rounded-md text-center" }, e('p', { className: "font-bold text-gray-300 text-lg" }, "Match Over"), e('p', { className: "text-sm text-gray-400" }, "Results will be published shortly.")); }
+                  } else if (isLive) { content = e('div', { className: "bg-red-900/50 p-4 rounded-md text-center" }, e('p', { className: "font-bold text-red-400 text-lg animate-pulse" }, "Match is LIVE!"));
+                  } else if (showCredentials) {
+                      content = e('div', { className: "bg-[#1a1a2e] p-4 rounded-md space-y-2 animate-pulse-slow" },
+                          e('p', { className: "text-lg text-green-400 font-bold text-center mb-2" }, "Match starting soon!"),
+                          e('div', { className: "flex justify-between items-center" }, e('span', { className: "text-gray-300" }, "Room ID:"), e('span', { className: "font-mono text-lg text-[#ff8c00] tracking-wider" }, t.roomId)),
+                          e('div', { className: "flex justify-between items-center" }, e('span', { className: "text-gray-300" }, "Password:"), e('span', { className: "font-mono text-lg text-[#ff8c00] tracking-wider" }, t.roomPass))
+                      );
+                  } else { content = e('div', { className: "bg-[#1a1a2e] p-4 rounded-md text-center" }, e('p', { className: "text-gray-400" }, "ID and password will be given five minutes before the match starts.")); }
+                  const isWinner = currentUserParticipant?.rank === 1;
+                  const badgeText = isOver ? (resultsAvailable ? (isWinner ? 'WINNER' : 'Finished') : 'Match Over') : t.mode;
+                  const badgeColor = isOver ? (resultsAvailable ? (isWinner ? 'bg-yellow-500' : 'bg-gray-600') : 'bg-red-600') : 'bg-blue-600';
+                  return e('div', { key: t.id, className: "bg-[#1f294a] rounded-lg shadow-lg p-5 border border-gray-700" },
+                      e('div', { className: "flex justify-between items-start mb-4" },
+                          e('div', null, e('h3', { className: "text-xl font-bold text-white" }, t.title), e('p', { className: "text-gray-400 text-sm" }, t.startTime.toLocaleString())),
+                          e('span', { className: `text-sm text-white px-3 py-1 rounded-full font-semibold ${badgeColor}` }, badgeText)
+                      ), content
+                  );
+              }));
+          };
+          
+          const WalletView = ({ user, transactions, onDeposit, onWithdraw, bKashNumber }) => {
+            const [isDepositModalOpen, setDepositModalOpen] = useState(false);
+            const [depositAmount, setDepositAmount] = useState('');
+            const [depositTxId, setDepositTxId] = useState('');
+            const [senderNumber, setSenderNumber] = useState('');
+            const [depositError, setDepositError] = useState('');
+            const [isWithdrawModalOpen, setWithdrawModalOpen] = useState(false);
+            const [withdrawAmount, setWithdrawAmount] = useState('');
+            const [userBKashNumber, setUserBKashNumber] = useState('');
+            const [withdrawError, setWithdrawError] = useState('');
+            const [withdrawStep, setWithdrawStep] = useState('select');
+            const [withdrawMethod, setWithdrawMethod] = useState(null);
+            const [agentUid, setAgentUid] = useState('');
+
+            const agentFee = useMemo(() => {
+                const amount = parseFloat(withdrawAmount);
+                if (isNaN(amount) || amount <= 0) return 0;
+                if (amount >= 1 && amount <= 100) return 1;
+                if (amount > 100) return amount * 0.01;
+                return 0;
+            }, [withdrawAmount]);
+
+            const netWithdrawAmount = useMemo(() => {
+                const amount = parseFloat(withdrawAmount);
+                if (isNaN(amount) || amount <= 0) return 0;
+                return amount - agentFee;
+            }, [withdrawAmount, agentFee]);
+
+            const handleDepositSubmit = () => {
+                const amount = parseFloat(depositAmount);
+                if (isNaN(amount) || amount <= 0) { setDepositError("Please enter a valid amount."); return; }
+                if (!depositTxId.trim()) { setDepositError("Please enter the transaction ID."); return; }
+                if (!senderNumber.trim()) { setDepositError("Please enter the sender number."); return; }
+                onDeposit(amount, depositTxId, senderNumber);
+                setDepositModalOpen(false); setDepositAmount(''); setDepositTxId(''); setSenderNumber(''); setDepositError('');
+            };
+            const handleWithdrawSubmit = () => {
+                const amount = parseFloat(withdrawAmount);
+                if (isNaN(amount) || amount <= 0) { setWithdrawError("Please enter a valid amount."); return; }
+                if (amount > user.balance) { setWithdrawError("Withdrawal amount cannot exceed your balance."); return; }
+                if (!userBKashNumber.trim()) { setWithdrawError("Please enter your bKash personal number."); return; }
+                if (withdrawMethod === 'agent') {
+                    if (!agentUid.trim()) { setWithdrawError("Please enter the Agent UID."); return; }
+                    onWithdraw(amount, userBKashNumber, agentUid.trim());
+                } else { onWithdraw(amount, userBKashNumber); }
+                closeAndResetWithdrawModal();
+            };
+            const closeAndResetWithdrawModal = () => { setWithdrawModalOpen(false); setWithdrawStep('select'); setWithdrawMethod(null); setWithdrawAmount(''); setUserBKashNumber(''); setAgentUid(''); setWithdrawError(''); };
+            const getStatusClass = (status) => {
+                switch (status) {
+                    case 'Completed': return 'text-green-400';
+                    case 'Pending': return 'text-yellow-400';
+                    case 'Failed': return 'text-red-400';
+                    default: return 'text-gray-400';
+                }
+            };
+            const getTypeInfo = (type) => {
+                switch(type) {
+                    case 'Deposit': case 'Referral Bonus': case 'Auction Refund': return { class: 'text-green-400', sign: '+' };
+                    case 'Withdraw': case 'Entry Fee': case 'Auction Bid': return { class: 'text-red-400', sign: '-' };
+                    default: return { class: 'text-gray-400', sign: '' };
+                }
+            };
+
+            const renderWithdrawModalContent = () => {
+                if (withdrawStep === 'select') {
+                    return e('div', { className: "space-y-4" },
+                        e('h3', { className: "text-center text-lg font-semibold text-white" }, "Choose a Withdrawal Method"),
+                        e('button', { onClick: () => { setWithdrawMethod('direct'); setWithdrawStep('form'); }, className: "w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-md transition-colors text-left flex items-center" }, e('svg', { xmlns: "http://www.w3.org/2000/svg", className: "h-6 w-6 mr-3", fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" })), "Direct Withdraw (bKash)"),
+                        e('button', { onClick: () => { setWithdrawMethod('agent'); setWithdrawStep('form'); }, className: "w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-4 rounded-md transition-colors text-left flex items-center" }, e('svg', { xmlns: "http://www.w3.org/2000/svg", className: "h-6 w-6 mr-3", fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" })), "Withdraw via Agent")
+                    );
+                }
+                const formContent = e(React.Fragment, null,
+                     e('div', { className: "p-4 bg-[#1a1a2e] rounded-md" }, e('div', { className: "flex justify-between" }, e('span', { className: "text-gray-400" }, "Current Balance:"), e('span', { className: "text-white" }, `৳${user.balance.toFixed(2)}`))),
+                     withdrawMethod === 'agent' && e('div', null, e('label', { htmlFor: "agent-uid", className: "block text-sm font-medium text-gray-300 mb-1" }, "Agent UID"), e('input', { type: "text", id: "agent-uid", value: agentUid, onChange: (evt) => setAgentUid(evt.target.value), placeholder: "Enter Agent's User ID", className: "w-full bg-[#1a1a2e] border border-gray-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-[#ff8c00] focus:outline-none" })),
+                      e('div', null, e('label', { htmlFor: "withdraw-amount", className: "block text-sm font-medium text-gray-300 mb-1" }, "Amount to Withdraw (৳)"), e('input', { type: "number", id: "withdraw-amount", value: withdrawAmount, onChange: (evt) => setWithdrawAmount(evt.target.value), placeholder: "Enter amount", className: "w-full bg-[#1a1a2e] border border-gray-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-[#ff8c00] focus:outline-none" })),
+                     withdrawMethod === 'agent' && parseFloat(withdrawAmount) > 0 && e('div', { className: "p-3 bg-[#1a1a2e] rounded-md text-sm space-y-1" }, e('div', { className: "flex justify-between text-gray-400" }, e('span', null, "Agent Fee:"), e('span', { className: "text-red-400" }, `- ৳${agentFee.toFixed(2)}`)), e('hr', { className: "border-gray-600" }), e('div', { className: "flex justify-between font-bold text-white" }, e('span', null, "You will receive:"), e('span', { className: "text-green-400" }, `৳${netWithdrawAmount.toFixed(2)}`))),
+                      e('div', null, e('label', { htmlFor: "bkash-number", className: "block text-sm font-medium text-gray-300 mb-1" }, "Your bKash Personal Number"), e('input', { type: "text", id: "bkash-number", value: userBKashNumber, onChange: (evt) => setUserBKashNumber(evt.target.value), placeholder: "e.g., 01700000000", className: "w-full bg-[#1a1a2e] border border-gray-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-[#ff8c00] focus:outline-none" })),
+                     withdrawError && e('p', { className: "text-red-500 text-sm text-center" }, withdrawError),
+                     e('p', { className: "text-xs text-gray-400 text-center" }, "Your withdrawal request will be marked as 'Pending' and reviewed. This may take a few hours.")
+                );
+                return e('div', { className: "space-y-4" }, e('button', { onClick: () => setWithdrawStep('select'), className: "text-sm text-gray-400 hover:text-white flex items-center" }, e('svg', { xmlns: "http://www.w3.org/2000/svg", className: "h-4 w-4 mr-1", fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M15 19l-7-7 7-7" })), "Back to methods"), formContent, e('button', { onClick: handleWithdrawSubmit, className: "w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-md transition-colors" }, "Submit Withdrawal Request"));
+            };
+
+            return e(React.Fragment, null,
+                e('div', { className: "space-y-8" },
+                    e('div', { className: "bg-[#1f294a] p-6 rounded-lg shadow-lg text-center border border-gray-700" },
+                        e('p', { className: "text-gray-400 text-lg" }, "Balance"),
+                        e('p', { className: "text-4xl font-bold text-[#ff8c00] my-2" }, `৳${user.balance.toFixed(2)}`)
+                    ),
+                    e('div', { className: "flex gap-4" },
+                        e('button', { onClick: () => setDepositModalOpen(true), className: "flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-md transition-colors" }, "Deposit"),
+                        e('button', { onClick: () => setWithdrawModalOpen(true), className: "flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-md transition-colors" }, "Withdraw")
+                    ),
+                    e('div', null,
+                        e('h3', { className: "text-xl font-bold text-white mb-4" }, "Transaction History"),
+                        e('div', { className: "bg-[#1f294a] rounded-lg p-4 space-y-3 max-h-80 overflow-y-auto border border-gray-700" },
+                            transactions.map(tx => {
+                                const typeInfo = getTypeInfo(tx.type);
+                                return e('div', { key: tx.id, className: "flex justify-between items-center p-2 rounded-md bg-[#1a1a2e]" },
+                                    e('div', null,
+                                        e('p', { className: `font-bold ${typeInfo.class}` }, tx.type),
+                                        tx.details && e('p', { className: "text-xs text-gray-400" }, tx.details),
+                                        e('p', { className: "text-xs text-gray-400" }, tx.date.toLocaleString())
+                                    ),
+                                    e('div', { className: "text-right" },
+                                        e('p', { className: `font-bold text-lg ${typeInfo.class}` }, `${typeInfo.sign}৳${tx.amount.toFixed(2)}`),
+                                        e('p', { className: `text-xs font-semibold ${getStatusClass(tx.status)}` }, tx.status)
+                                    )
+                                );
+                            })
+                        )
+                    )
+                ),
+                e(Modal, { isOpen: isDepositModalOpen, onClose: () => setDepositModalOpen(false), title: "Deposit Funds" },
+                    e('div', { className: "space-y-4" },
+                        e('div', { className: "p-4 bg-[#1a1a2e] rounded-md text-center" },
+                            e('p', { className: "text-gray-300" }, "Send money to the bKash Personal number below.", e('br'), "The number can change, so please check before every deposit."),
+                            e('p', { className: "text-2xl font-mono my-2 p-2 bg-gray-900 rounded-md text-[#ff8c00] tracking-widest" }, bKashNumber),
+                            e('div', { className: "flex justify-center items-center space-x-4 my-3" }, e('img', { src: "https://logowik.com/content/uploads/images/bkash-new-logo-20232115.logowik.com.webp", alt: "bKash", className: "h-8" }))
+                        ),
+                        e('div', null, e('label', { htmlFor: "deposit-amount", className: "block text-sm font-medium text-gray-300 mb-1" }, "Amount (৳)"), e('input', { type: "number", id: "deposit-amount", value: depositAmount, onChange: (evt) => setDepositAmount(evt.target.value), placeholder: "Enter amount", className: "w-full bg-[#1a1a2e] border border-gray-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-[#ff8c00] focus:outline-none" })),
+                        e('div', null, e('label', { htmlFor: "deposit-txid", className: "block text-sm font-medium text-gray-300 mb-1" }, "Transaction ID (TrxID)"), e('input', { type: "text", id: "deposit-txid", value: depositTxId, onChange: (evt) => setDepositTxId(evt.target.value), placeholder: "Enter the TrxID from your payment app", className: "w-full bg-[#1a1a2e] border border-gray-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-[#ff8c00] focus:outline-none" })),
+                        e('div', null, e('label', { htmlFor: "deposit-sender", className: "block text-sm font-medium text-gray-300 mb-1" }, "Sender Number"), e('input', { type: "text", id: "deposit-sender", value: senderNumber, onChange: (evt) => setSenderNumber(evt.target.value), placeholder: "The number you sent money from", className: "w-full bg-[#1a1a2e] border border-gray-600 rounded-md px-3 py-2 text-white focus:ring-2 focus:ring-[#ff8c00] focus:outline-none" })),
+                        depositError && e('p', { className: "text-red-500 text-sm text-center" }, depositError),
+                        e('p', { className: "text-xs text-gray-400 text-center" }, "Your deposit will be marked as 'Pending' and reviewed by an admin. This may take a few minutes."),
+                        e('button', { onClick: handleDepositSubmit, className: "w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-md transition-colors" }, "Confirm Deposit")
+                    )
+                ),
+                e(Modal, { isOpen: isWithdrawModalOpen, onClose: closeAndResetWithdrawModal, title: withdrawStep === 'select' ? "Withdraw Funds" : withdrawMethod === 'direct' ? "Direct Withdraw" : "Withdraw via Agent" },
+                    renderWithdrawModalContent()
+                )
+            );
+          };
+
+          const ProfileView = ({ user, rules, onAuctionClick }) => {
+              const [isReferralModalOpen, setReferralModalOpen] = useState(false);
+              const [isRulesModalOpen, setRulesModalOpen] = useState(false);
+              const [copyButtonText, setCopyButtonText] = useState('Copy');
+              const handleCopy = () => { navigator.clipboard.writeText(user.referralCode).then(() => { setCopyButtonText('Copied!'); setTimeout(() => setCopyButtonText('Copy'), 2000); }); };
+              const handleCopyUid = () => { navigator.clipboard.writeText(user.id).then(() => alert('User ID copied to clipboard!')); };
+              const handleShare = () => {
+                  if (navigator.share) {
+                      navigator.share({ title: 'Join Freefire Tournament Hub!', text: `Join me on Freefire Tournament Hub! Use my referral code to get a bonus: ${user.referralCode}`, url: window.location.href }).catch(console.log);
+                  } else { handleCopy(); alert('Referral code copied to clipboard. Share it with your friends!'); }
+              };
+              const handleLogout = () => { auth.signOut().catch((error) => console.error("Logout Error:", error)); };
+              return e(React.Fragment, null,
+                  e('div', { className: "bg-[#1f294a] p-6 rounded-lg shadow-lg border border-gray-700" },
+                      e('div', { className: "text-center mb-6" },
+                          e('img', { src: `https://picsum.photos/seed/${user.id}/100`, alt: "avatar", className: "w-24 h-24 rounded-full mx-auto mb-4 border-4 border-[#ff8c00]" }),
+                          e('h2', { className: "text-2xl font-bold text-white" }, user.username),
+                          e('p', { className: "text-gray-400" }, user.email)
+                      ),
+                      e('div', { className: "bg-[#1a1a2e] p-3 rounded-md mb-6 text-sm" },
+                          e('div', { className: "flex justify-between items-center" },
+                              e('div', null,
+                                  e('p', { className: "text-gray-400" }, "User ID"),
+                                  e('p', { className: "font-mono text-white break-all" }, user.id)
+                              ),
+                              e('button', { onClick: handleCopyUid, className: "text-gray-400 hover:text-white transition-colors p-2 -mr-2" }, e('svg', { xmlns: "http://www.w3.org/2000/svg", className: "h-5 w-5", fill: "none", viewBox: "0 0 24 24", stroke: "currentColor" }, e('path', { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" })))
+                          )
+                      ),
+                      e('div', { className: "space-y-4" },
+                           e('button', { onClick: onAuctionClick, className: "w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-md transition-colors flex items-center justify-center space-x-2" }, e(GavelIcon, { className: "w-5 h-5" }), e('span', null, "Auction House")),
+                          e('button', { onClick: () => setReferralModalOpen(true), className: "w-full bg-teal-500 hover:bg-teal-600 text-white font-bold py-2 px-4 rounded-md transition-colors flex items-center justify-center space-x-2" }, e(GiftIcon, { className: "w-5 h-5" }), e('span', null, "Refer & Earn")),
+                          e('button', { onClick: () => setRulesModalOpen(true), className: "w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-md transition-colors flex items-center justify-center space-x-2" }, e(DocumentTextIcon, { className: "w-5 h-5" }), e('span', null, "Rules & Regulations")),
+                          e('button', { onClick: handleLogout, className: "w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-md transition-colors mt-4" }, "Logout")
+                      )
+                  ),
+                  e(Modal, { isOpen: isReferralModalOpen, onClose: () => setReferralModalOpen(false), title: "Refer a Friend & Earn" },
+                      e('div', { className: "space-y-6 text-center" },
+                          e('div', { className: "flex justify-center" }, e(GiftIcon, { className: "w-16 h-16 text-teal-400" })),
+                          e('p', { className: "text-gray-300" }, "Share your unique code with friends. When they sign up with your code, you'll get a 4% bonus every time they deposit!"),
+                          e('div', { className: "p-4 bg-[#1a1a2e] rounded-md border-2 border-dashed border-gray-600" },
+                              e('p', { className: "text-sm text-gray-400 mb-1" }, "YOUR REFERRAL CODE"),
+                              e('p', { className: "text-2xl font-bold text-[#ff8c00] tracking-widest" }, user.referralCode)
+                          ),
+                          e('div', { className: "flex gap-4" },
+                              e('button', { onClick: handleCopy, className: "flex-1 bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-4 rounded-md transition-colors" }, copyButtonText),
+                              e('button', { onClick: handleShare, className: "flex-1 bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 px-4 rounded-md transition-colors" }, "Share")
+                          ),
+                          e('p', { className: "text-sm text-gray-400" }, "You have successfully referred ", e('span', { className: "font-bold text-white" }, user.referrals), " friends.")
+                      )
+                  ),
+                  e(Modal, { isOpen: isRulesModalOpen, onClose: () => setRulesModalOpen(false), title: "Rules & Regulations" },
+                      e('div', { className: "prose prose-invert max-h-96 overflow-y-auto text-gray-300 space-y-4" },
+                          rules.split('\n').map((line, index) => e('p', { key: index }, line || e('br'))))
+                  )
+              );
+          };
+
+          useEffect(() => {
+              const fetchAppConfig = async () => {
+                  try {
+                      const rulesDoc = await db.collection('app_config').doc('rules').get();
+                      setRules(rulesDoc.exists ? rulesDoc.data().content : "No rules have been set by the admin yet.");
+                  } catch (error) { console.error("Error fetching rules:", error); setRules("Could not load rules at this time."); }
+                  try {
+                      const paymentInfoDoc = await db.collection('app_config').doc('payment_info').get();
+                      setBKashNumber(paymentInfoDoc.exists && paymentInfoDoc.data().bKashNumber ? paymentInfoDoc.data().bKashNumber : "Not available");
+                  } catch (error) { console.error("Error fetching payment info:", error); setBKashNumber("Error loading number"); }
+              };
+              fetchAppConfig();
+          }, []);
+
+          useEffect(() => {
+            const unsubscribe = db.collection('auctions').doc('current_auction').onSnapshot((docSnap) => {
+                if (docSnap.exists) {
+                    const data = docSnap.data();
+                    const endTime = data.endTime.toDate();
+                    if (new Date() > endTime && data.status === 'active' && data.highestBidderId) {
+                         db.collection('auctions').doc('current_auction').set({
+                            status: 'ended', winnerId: data.highestBidderId, winnerUsername: data.highestBidderUsername, winningBid: data.currentBid,
+                         }, { merge: true });
+                         createNotification(data.highestBidderId, `Congratulations! You won the auction for "${data.itemName}" with a bid of ৳${data.currentBid}.`, 'auction');
+                    }
+                    setAuction({
+                        id: docSnap.id, itemName: data.itemName, endTime: endTime, minBid: data.minBid || 0,
+                        currentBid: data.currentBid || 0, highestBidderId: data.highestBidderId || null, highestBidderUsername: data.highestBidderUsername || null,
+                        status: data.status, winnerId: data.winnerId, winnerUsername: data.winnerUsername, winningBid: data.winningBid,
+                    });
+                } else { setAuction(null); }
+            }, (error) => { console.error("Error fetching auction data:", error); setAuction(null); });
+            return () => unsubscribe();
+          }, []);
+
+          useEffect(() => {
+            let isInitialLoad = true;
+            setTournamentsLoading(true);
+            const unsubscribe = db.collection('tournaments').orderBy('matchDateTime', 'asc').onSnapshot(async (querySnapshot) => {
+                const tournamentsData = await Promise.all(
+                    querySnapshot.docs.map(async (doc) => {
+                        const data = doc.data();
+                        const participantsSnapshot = await db.collection('tournaments').doc(doc.id).collection('participants').get();
+                        const participants = participantsSnapshot.docs.map(pDoc => { const pData = pDoc.data(); return { userId: pDoc.id, username: pData.username || `Player_${pDoc.id.substring(0,5)}`, rank: pData.rank, kills: pData.kills, winnings: pData.winnings }; });
+                        const startTime = (data.matchDateTime && typeof data.matchDateTime.toDate === 'function') ? data.matchDateTime.toDate() : (typeof data.matchDateTime === 'string' ? new Date(data.matchDateTime) : new Date());
+                        return { id: doc.id, title: data.title || `${data.matchType || 'Tournament'} - ${data.teamType || 'Mode'}`, entryFee: data.entryFee || 0, prizePool: data.winPrize || 0, perKillPrize: data.perKillPrize, slots: data.totalSlots || 0, participants, startTime, map: data.map || 'TBD', mode: data.teamType || 'Solo', roomId: data.roomId || 'TBD', roomPass: data.roomPassword || 'TBD' };
+                    })
+                );
+                setTournaments(tournamentsData);
+                if (isInitialLoad) { setTournamentsLoading(false); isInitialLoad = false; }
+            }, (error) => { console.error("Error fetching tournaments:", error); setTournamentsLoading(false); });
+            return () => unsubscribe();
+          }, []);
+
+          useEffect(() => {
+            let userListenerUnsubscribe = () => {};
+            const authUnsubscribe = auth.onAuthStateChanged((firebaseUser) => {
+                userListenerUnsubscribe();
+                if (firebaseUser) {
+                    userListenerUnsubscribe = db.collection('users').doc(firebaseUser.uid).onSnapshot((docSnap) => {
+                        if (docSnap.exists) {
+                            const data = docSnap.data();
+                            setUser({ id: docSnap.id, ...data });
+                        } else {
+                            const newUserData = { username: firebaseUser.displayName || `Player${firebaseUser.uid.slice(0,5)}`, email: firebaseUser.email, balance: 0, isSuspended: false, referralCode: `REF-${firebaseUser.uid.substring(0, 6).toUpperCase()}`, referrals: 0, createdAt: firebase.firestore.FieldValue.serverTimestamp() };
+                            db.collection('users').doc(firebaseUser.uid).set(newUserData).catch(e => console.error("Error creating user doc:", e));
+                        }
+                        setAuthLoading(false);
+                    }, (error) => { console.error("User snapshot error", error); setUser(null); setAuthLoading(false); });
+                } else { setUser(null); setAuthLoading(false); }
+            });
+            return () => { authUnsubscribe(); userListenerUnsubscribe(); };
+          }, []);
+
+          useEffect(() => {
+            if (!user) { setTransactions([]); return; }
+            const unsubscribe = db.collection('users').doc(user.id).collection('transactions').orderBy('date', 'desc').onSnapshot((querySnapshot) => {
+                const userTransactions = querySnapshot.docs.map(doc => { const data = doc.data(); const date = data.date && typeof data.date.toDate === 'function' ? data.date.toDate() : new Date(); return { id: doc.id, date: date, ...data }; });
+                setTransactions(prev => {
+                    if(prev.length > 0) {
+                        userTransactions.forEach(newTx => {
+                            const oldTx = prev.find(t => t.id === newTx.id);
+                            if (user && oldTx && oldTx.status === 'Pending' && newTx.status === 'Completed') {
+                                createNotification(user.id, newTx.type === 'Deposit' ? `Your deposit of ৳${newTx.amount} has been approved.` : `Your withdrawal of ৳${newTx.amount} has been approved.`, 'wallet');
+                            }
+                        });
+                    }
+                    return userTransactions;
+                });
+            }, (error) => console.error("Transactions snapshot error", error));
+            return () => unsubscribe();
+          }, [user]);
+          
+          useEffect(() => {
+            if (user && tournaments.length > 0) {
+                const userJoinedMatches = tournaments.filter(t => t.participants.some(p => p.userId === user.id)).map(t => t.id);
+                setMyMatches(prev => {
+                    if (JSON.stringify(userJoinedMatches.sort()) !== JSON.stringify(prev.sort())) return userJoinedMatches;
+                    return prev;
+                });
+            } else if (!user) setMyMatches([]);
+          }, [user, tournaments]);
+
+          useEffect(() => {
+            if (myMatches.length === 0) return () => {};
+            const unsubscribers = myMatches.map(tournamentId => {
+                return db.collection('tournaments').doc(tournamentId).collection('participants').onSnapshot((snapshot) => {
+                    const updatedParticipants = snapshot.docs.map(pDoc => ({ userId: pDoc.id, ...pDoc.data() }));
+                    setTournaments(current => current.map(t => t.id === tournamentId ? { ...t, participants: updatedParticipants } : t));
+                });
+            });
+            return () => { unsubscribers.forEach(unsub => unsub()); };
+          }, [myMatches]);
+
+          useEffect(() => {
+            if (!user) { setNotifications([]); return; }
+            const unsubscribe = db.collection('users').doc(user.id).collection('notifications').orderBy('timestamp', 'desc').limit(50).onSnapshot((snapshot) => {
+                const userNotifications = snapshot.docs.map(doc => ({ id: doc.id, timestamp: doc.data().timestamp.toDate(), ...doc.data() }));
+                setNotifications(userNotifications);
+            });
+            return () => unsubscribe();
+          }, [user]);
+
+          useEffect(() => {
+            if (!user || myMatches.length === 0) return;
+            const intervalId = setInterval(() => {
+                myMatches.forEach(async (matchId) => {
+                    const tournament = tournaments.find(t => t.id === matchId);
+                    if (!tournament) return;
+                    const now = new Date().getTime(), startTime = tournament.startTime.getTime(), fiveMinutes = 5 * 60 * 1000, sixMinutes = 6 * 60 * 1000;
+                    if (startTime > now + fiveMinutes && startTime < now + sixMinutes) {
+                        const notificationKey = `notif_match_start_${matchId}`;
+                        if (!localStorage.getItem(notificationKey)) {
+                            await createNotification(user.id, `Your match "${tournament.title}" is starting in 5 minutes!`, 'match');
+                            localStorage.setItem(notificationKey, 'true');
+                        }
+                    }
+                });
+            }, 60 * 1000);
+            return () => clearInterval(intervalId);
+          }, [user, myMatches, tournaments]);
+          
+          const handleJoinTournament = async (tournamentId, ingameUsername) => {
+              if (!user) { alert("You must be logged in."); return; }
+              const tournament = tournaments.find(t => t.id === tournamentId);
+              if (!tournament) return;
+              if (user.balance < tournament.entryFee) { alert("Insufficient balance."); return; }
+              if (myMatches.includes(tournamentId)) { alert("Already joined."); return; }
+              if (tournament.participants.length >= tournament.slots) { alert("Tournament is full."); return; }
+
+              const userDocRef = db.collection('users').doc(user.id);
+              const participantDocRef = db.collection('tournaments').doc(tournamentId).collection('participants').doc(user.id);
+              const transactionDocRef = db.collection('users').doc(user.id).collection('transactions').doc();
+              try {
+                  await db.runTransaction(async (transaction) => {
+                      const userDoc = await transaction.get(userDocRef);
+                      const tournamentDoc = await transaction.get(db.collection('tournaments').doc(tournamentId));
+                      if (!userDoc.exists() || !tournamentDoc.exists()) throw new Error("User or Tournament not found.");
+                      const participantsSnapshot = await db.collection('tournaments').doc(tournamentId).collection('participants').get();
+                      if (participantsSnapshot.size >= tournamentDoc.data().totalSlots) throw new Error("Tournament just filled up.");
+                      if (userDoc.data().balance < tournament.entryFee) throw new Error("Insufficient balance.");
+                      transaction.update(userDocRef, { balance: firebase.firestore.FieldValue.increment(-tournament.entryFee) });
+                      transaction.set(participantDocRef, { username: ingameUsername, joinedAt: firebase.firestore.FieldValue.serverTimestamp() });
+                      transaction.set(transactionDocRef, { type: 'Entry Fee', amount: tournament.entryFee, date: firebase.firestore.FieldValue.serverTimestamp(), status: 'Completed', details: `For ${tournament.title}` });
+                  });
+                  alert(`Successfully joined ${tournament.title}!`);
+              } catch (error) { console.error("Join transaction failed: ", error); alert(`Failed to join: ${error.message || 'An unknown error occurred.'}`); }
+          };
+
+          const handleDeposit = async (amount, transactionId, senderNumber) => {
+            if (!user) return;
+            const newDepositRef = db.collection("deposits").doc();
+            const newTransactionRef = db.collection("users").doc(user.id).collection("transactions").doc();
+            try {
+                await newDepositRef.set({ userId: user.id, userEmail: user.email, username: user.username, amount, transactionId, senderNumber, status: 'Pending', createdAt: firebase.firestore.FieldValue.serverTimestamp(), userTransactionDocPath: newTransactionRef.path });
+                await newTransactionRef.set({ type: 'Deposit', amount, date: firebase.firestore.FieldValue.serverTimestamp(), status: 'Pending', transactionId, senderNumber });
+                await createNotification(user.id, `Your deposit request of ৳${amount} has been submitted.`, 'wallet');
+                alert("Your deposit request has been submitted.");
+                if (user.referredBy) {
+                    const referrerId = user.referredBy; const bonusAmount = amount * 0.04;
+                    try {
+                        await db.runTransaction(async (transaction) => {
+                            const referrerDocRef = db.collection('users').doc(referrerId);
+                            const referrerDoc = await transaction.get(referrerDocRef); if (!referrerDoc.exists()) return;
+                            transaction.update(referrerDocRef, { balance: firebase.firestore.FieldValue.increment(bonusAmount) });
+                            const refTxRef = db.collection('users').doc(referrerId).collection('transactions').doc();
+                            transaction.set(refTxRef, { type: 'Referral Bonus', amount: bonusAmount, date: firebase.firestore.FieldValue.serverTimestamp(), status: 'Completed', details: `From ${user.username || 'a user'}'s deposit` });
+                        });
+                        await createNotification(referrerId, `You received a ৳${bonusAmount.toFixed(2)} bonus!`, 'referral');
+                    } catch (bonusError) { console.error("Failed to award referral bonus:", bonusError); }
+                }
+            } catch (error) { console.error("Error submitting deposit:", error); alert("Error submitting deposit request."); }
+          };
+
+          const handleWithdraw = async (amount, bKashNumber, agentUid) => {
+            if (!user) return;
+            if (amount > user.balance) { alert("Withdrawal amount exceeds balance."); return; }
+            const newWithdrawalRef = db.collection("withdrawals").doc();
+            const newTransactionRef = db.collection("users").doc(user.id).collection("transactions").doc();
+            try {
+                const withdrawalData = { userId: user.id, userEmail: user.email, username: user.username, amount, bKashNumber, status: 'Pending', createdAt: firebase.firestore.FieldValue.serverTimestamp(), userTransactionDocPath: newTransactionRef.path, method: agentUid ? 'agent' : 'direct', ...(agentUid && {agentId: agentUid}) };
+                await newWithdrawalRef.set(withdrawalData);
+                await newTransactionRef.set({ type: 'Withdraw', amount, date: firebase.firestore.FieldValue.serverTimestamp(), status: 'Pending', bKashNumber, details: agentUid ? `To Agent: ${agentUid}` : `Direct to: ${bKashNumber}` });
+                await createNotification(user.id, `Your withdrawal request of ৳${amount} has been submitted.`, 'wallet');
+                alert("Withdrawal request submitted.");
+            } catch (error) { console.error("Error submitting withdrawal:", error); alert("Error submitting withdrawal request."); }
+          };
+          
+          const handlePlaceBid = async (bidAmount, freefireUid) => {
+            if (!user || !auction || auction.status !== 'active' || user.id === auction.highestBidderId) return;
+            const previousBidderId = auction.highestBidderId; const previousBidAmount = auction.currentBid; const auctionItemName = auction.itemName;
+            const userDocRef = db.collection('users').doc(user.id);
+            const auctionDocRef = db.collection('auctions').doc('current_auction');
+            try {
+                await db.runTransaction(async (transaction) => {
+                    const auctionDoc = await transaction.get(auctionDocRef);
+                    if (!auctionDoc.exists() || auctionDoc.data().status !== 'active') throw new Error("Auction has ended.");
+                    if (bidAmount <= auctionDoc.data().currentBid) throw new Error("Your bid must be higher.");
+                    const userDoc = await transaction.get(userDocRef);
+                    if (!userDoc.exists() || userDoc.data().balance < bidAmount) throw new Error("Insufficient balance.");
+                    if (previousBidderId) {
+                        const prevBidderDocRef = db.collection('users').doc(previousBidderId);
+                        transaction.update(prevBidderDocRef, { balance: firebase.firestore.FieldValue.increment(auctionDoc.data().currentBid) });
+                        transaction.set(db.collection('users').doc(previousBidderId).collection('transactions').doc(), { type: 'Auction Refund', amount: auctionDoc.data().currentBid, date: firebase.firestore.FieldValue.serverTimestamp(), status: 'Completed', details: `Outbid on ${auctionItemName}` });
+                    }
+                    const userUpdateData = { balance: firebase.firestore.FieldValue.increment(-bidAmount) };
+                    if (freefireUid && !userDoc.data().freefireUid) userUpdateData.freefireUid = freefireUid;
+                    transaction.update(userDocRef, userUpdateData);
+                    transaction.set(db.collection('users').doc(user.id).collection('transactions').doc(), { type: 'Auction Bid', amount: bidAmount, date: firebase.firestore.FieldValue.serverTimestamp(), status: 'Completed', details: `Bid on ${auctionItemName}` });
+                    transaction.update(auctionDocRef, { currentBid: bidAmount, highestBidderId: user.id, highestBidderUsername: user.username });
+                });
+                alert("Bid placed successfully!");
+                if (previousBidderId) await createNotification(previousBidderId, `You've been outbid on "${auctionItemName}"! Your ৳${previousBidAmount} has been refunded.`, 'auction');
+            } catch (error) { console.error("Failed to place bid:", error); alert(`Error: ${error.message}`); }
+          };
+
+          const renderView = () => {
+            if (!user) return null;
+            switch (activeView) {
+              case 'my-matches': return e(MyMatchesView, { tournaments, myMatches, user });
+              case 'wallet': return e(WalletView, { user, transactions, onDeposit: handleDeposit, onWithdraw: handleWithdraw, bKashNumber });
+              case 'profile': return e(ProfileView, { user, rules, onAuctionClick: () => setActiveView('auction') });
+              case 'auction': return e(AuctionView, { auction, user, onPlaceBid: handlePlaceBid });
+              case 'tournaments': default:
+                const upcomingTournaments = tournaments.filter(t => new Date() < new Date(t.startTime.getTime() + 30 * 60 * 1000));
+                return e(TournamentsView, { tournaments: upcomingTournaments, user, onJoin: handleJoinTournament, myMatches });
+            }
+          };
+          
+          const getHeaderTitle = () => {
+            switch (activeView) {
+                case 'tournaments': return 'Upcoming Tournaments'; case 'my-matches': return 'My Matches'; case 'wallet': return 'My Wallet'; case 'profile': return 'My Profile'; case 'auction': return 'Auction House'; default: return 'Tournaments';
+            }
+          }
+          
+          const unreadNotificationsCount = notifications.filter(n => !n.read).length;
+
+          const handleBellClick = () => {
+              setNotificationPanelOpen(true);
+              if (unreadNotificationsCount > 0 && user) {
+                  const batch = db.batch();
+                  notifications.filter(n => !n.read).forEach(n => {
+                      batch.update(db.collection('users').doc(user.id).collection('notifications').doc(n.id), { read: true });
+                  });
+                  batch.commit().catch(console.error);
+              }
+          };
+
+          if (authLoading || tournamentsLoading) {
+            return e('div', { className: "min-h-screen flex justify-center items-center" }, e('div', { className: "loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 mb-4" }));
+          }
+
+          if (!user) { return e(AuthView, null); }
+
+          return e('div', { className: "min-h-screen" },
+            e(Header, { title: getHeaderTitle(), onBellClick: handleBellClick, unreadCount: unreadNotificationsCount, showBackButton: activeView === 'auction', onBackClick: () => setActiveView('profile') }),
+            e(NotificationPanel, { isOpen: isNotificationPanelOpen, onClose: () => setNotificationPanelOpen(false), notifications }),
+            e('main', { className: "p-4 pb-20 max-w-7xl mx-auto" }, renderView()),
+            e(BottomNav, { activeView: activeView === 'auction' ? 'profile' : activeView, setActiveView })
+          );
+        };
+        
+        // --- Render App ---
+        ReactDOM.render(e(React.StrictMode, null, e(App, null)), document.getElementById('root'));
+
+      })();
+    </script>
+  </body>
+</html>
